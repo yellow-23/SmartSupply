@@ -90,7 +90,7 @@ def validate_ingest_records(records: Iterable[IngestRecord]) -> list[QualityIssu
                 code="MIXED_GRANULARITY",
                 family=family,
                 message=(
-                    f"{family}: granularidad inconsistente (gaps entre {min_gap} y {max_gap} dias). "
+                    f"{family}: granularidad inconsistente (gaps entre {min_gap} y {max_gap} días). "
                     f"Parece mezclar periodos con distinta frecuencia (ej. diario y mensual). "
                     f"Corrige el archivo fuente o separa la carga por periodo antes de confirmar."
                 ),
@@ -101,9 +101,9 @@ def validate_ingest_records(records: Iterable[IngestRecord]) -> list[QualityIssu
                 code="MONTHLY_GRANULARITY",
                 family=family,
                 message=(
-                    f"{family}: registros mensuales detectados (gap mediano {int(median_gap)} dias). "
-                    f"Si son totales del mes y no ventas unicas, los modelos de forecasting "
-                    f"no funcionaran bien — necesitan datos diarios."
+                    f"{family}: registros mensuales detectados (gap mediano {int(median_gap)} días). "
+                    f"Si son totales del mes y no ventas únicas, los modelos de forecasting "
+                    f"no funcionarán bien: necesitan datos diarios."
                 ),
             ))
         elif median_gap >= WEEKLY_GAP_DAYS:
@@ -112,8 +112,8 @@ def validate_ingest_records(records: Iterable[IngestRecord]) -> list[QualityIssu
                 code="WEEKLY_GRANULARITY",
                 family=family,
                 message=(
-                    f"{family}: registros semanales (gap mediano {int(median_gap)} dias). "
-                    f"Funcional pero ideal seria diario."
+                    f"{family}: registros semanales (gap mediano {int(median_gap)} días). "
+                    f"Funcional, pero lo ideal sería diario."
                 ),
             ))
 

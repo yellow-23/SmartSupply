@@ -159,7 +159,7 @@ def confirm_ingest(
         if not loadable:
             raise HTTPException(
                 status_code=400,
-                detail="Ningun registro es cargable (fechas futuras o ventas en cero).",
+                detail="Ningún registro es cargable (fechas futuras o ventas en cero).",
             )
 
         # Aggregate by (date, family) to avoid unique constraint violations when

@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models.orm import IngestLog, PurchaseOrder, SalesHistory, User
 from app.models.schemas import DashboardChartData, DashboardChartPoint, DashboardKPIs, StoreForecast
 from app.api.forecast import export_names
+from app.api.sales import _effective_sales
 from app.services.forecast_export import forecast_file
 from app.services.inventory_service import InventoryService
 from app.services.forecast_service import (
@@ -79,18 +80,22 @@ def get_chart_data(
     """Ventas reales agregadas por día (últimas 4 semanas), scoped al business del usuario."""
     bid = resolve_business_id(db, current_user, business_id)
 
+    # Solo ventas vigentes: sin cargas revertidas y, si dos cargas cubren el mismo dia, gana la mas reciente
+    # La ultima fecha no depende de la deduplicacion (la fecha es parte de su clave): se consulta directo
     max_date = (
         db.query(func.max(SalesHistory.date))
-        .filter(SalesHistory.business_id == bid)
+        .join(IngestLog, IngestLog.id == SalesHistory.ingest_id)
+        .filter(SalesHistory.business_id == bid, IngestLog.status == "active")
         .scalar()
     )
     if not max_date:
         return DashboardChartData(points=[], forecast_skus=[], total_skus=0)
 
     start_date = max_date - timedelta(days=27)
+    eff = _effective_sales(db, bid, start=start_date)  # deduplica solo la ventana de 4 semanas
     total_skus = (
-        db.query(SalesHistory.family, SalesHistory.store_nbr)
-        .filter(SalesHistory.business_id == bid, SalesHistory.date >= start_date)
+        db.query(eff.c.family, eff.c.store_nbr)
+        .filter(eff.c.date >= start_date)
         .distinct()
         .count()
     )
@@ -99,16 +104,15 @@ def get_chart_data(
     cached_forecasts = [c for c in all_cached if not family or c.sku_id == family]
 
     q = (
-        db.query(SalesHistory.date, func.sum(SalesHistory.sales).label("real"))
-        .filter(SalesHistory.business_id == bid)
-        .filter(SalesHistory.date >= start_date)
+        db.query(eff.c.date, func.sum(eff.c.sales).label("real"))
+        .filter(eff.c.date >= start_date)
     )
     if cached_forecasts:
         # La linea real debe sumar los mismos SKUs que la prediccion, si no no son comparables
-        q = q.filter(tuple_(SalesHistory.family, SalesHistory.store_nbr).in_(
+        q = q.filter(tuple_(eff.c.family, eff.c.store_nbr).in_(
             [(c.sku_id, c.store_nbr) for c in cached_forecasts]
         ))
-    rows = q.group_by(SalesHistory.date).order_by(SalesHistory.date).all()
+    rows = q.group_by(eff.c.date).order_by(eff.c.date).all()
 
     points = [
         DashboardChartPoint(

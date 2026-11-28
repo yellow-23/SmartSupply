@@ -195,7 +195,7 @@ export default function Dashboard() {
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
-          label="MAPE global"
+          label="Error promedio (WAPE)"
           value={kpisLoading ? "…" : fmt(kpis?.mape_global, "%")}
           icon={<Target className="w-full h-full" />}
           delay={0}

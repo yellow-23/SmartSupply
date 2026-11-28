@@ -211,7 +211,7 @@ def export_forecast(
 def list_available_models():
     """Lista los modelos de forecasting disponibles."""
     return {
-        "models": ["arima", "prophet", "xgboost", "lstm"],
+        "models": ["arima", "prophet", "xgboost"],
         "default": "auto",
         "metric": "WAPE (Weighted Absolute Percentage Error)",
         "cv_available": True,

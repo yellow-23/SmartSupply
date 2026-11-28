@@ -66,7 +66,7 @@ def update_user(
         user.is_active = body.is_active
     if body.role is not None:
         if body.role not in ("platform_admin", "business_admin", "analyst"):
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Rol invalido")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Rol inválido")
         user.role = body.role
     db.commit()
     db.refresh(user)
