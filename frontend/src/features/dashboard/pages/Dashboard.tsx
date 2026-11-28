@@ -46,10 +46,17 @@ interface ChartData {
   total_skus: number;
 }
 
-async function fetchChartData(businessId: number | null): Promise<ChartData> {
-  const { data } = await api.get("/dashboard/chart-data", { params: { business_id: businessId } });
+async function fetchChartData(businessId: number | null, family?: string | null): Promise<ChartData> {
+  const { data } = await api.get("/dashboard/chart-data", { params: { business_id: businessId, ...(family ? { family } : {}) } });
   return data;
 }
+
+// chart-data entrega las fechas como "28 Dec" (meses en inglés): se muestran en español
+const MONTHS_ES: Record<string, string> = {
+  Jan: "Ene", Feb: "Feb", Mar: "Mar", Apr: "Abr", May: "May", Jun: "Jun",
+  Jul: "Jul", Aug: "Ago", Sep: "Sep", Oct: "Oct", Nov: "Nov", Dec: "Dic",
+};
+const esDate = (d: string) => d.replace(/\b[A-Z][a-z]{2}\b/, (m) => MONTHS_ES[m] ?? m);
 
 interface StoreForecast {
   store_nbr: number;
@@ -86,6 +93,7 @@ export default function Dashboard() {
   const businessId = useActiveBusinessId();
   const storeNbr = useActiveStoreNbr();
   const [horizon, setHorizon] = useState<14 | 30>(14);
+  const [selectedSku, setSelectedSku] = useState<string | null>(null);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const downloadStoreForecast = async (format: ExportFormat) => {
     setExporting(format);
@@ -120,9 +128,26 @@ export default function Dashboard() {
     queryKey: ["dashboard", "chart-data", user?.id, businessId],
     queryFn: () => fetchChartData(businessId),
     staleTime: 300_000,
+    refetchOnMount: "always", // la lista de predicciones por producto cambia al correr Predecir demanda
     enabled: !!user,
   });
   const isEmptyState = chartLoaded && (chart?.points.length ?? 0) === 0;
+
+  // Predicción de un producto ya calculada en "Predecir demanda" (vive en la caché del servidor, ~1 h).
+  // Solo se puede elegir lo que el servidor reporta como disponible.
+  const activeSku = selectedSku && chart?.forecast_skus.includes(selectedSku) ? selectedSku : null;
+  const skuChart = useQuery<ChartData>({
+    queryKey: ["dashboard", "chart-sku", user?.id, businessId, activeSku],
+    queryFn: () => fetchChartData(businessId, activeSku),
+    enabled: !!user && !!activeSku,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const skuPoints = skuChart.data?.points ?? [];
+  // Si la caché expiró entre listar y consultar, el servidor devuelve la venta total sin proyección: no se muestra
+  const skuUnavailable =
+    !!activeSku && !skuChart.isLoading && (skuChart.isError || !skuPoints.some((p) => p.forecast != null && p.real == null));
+  const fmtPlain = (v: number) => Math.round(v).toLocaleString("es-CL");
 
   // Proyeccion de la venta total de la ubicacion activa (AMS sobre la suma de todos los productos)
   const storeForecast = useQuery<StoreForecast>({
@@ -227,18 +252,33 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
               <span className="text-sm font-semibold text-gray-700">
-                Venta total de la tienda {isCLP ? "(CLP)" : sf ? "(unidades)" : ""}
+                {activeSku ?? `Venta total de la tienda ${isCLP ? "(CLP)" : sf ? "(unidades)" : ""}`}
               </span>
               <p className="text-xs text-gray-400">
-                {sf
+                {activeSku
+                  ? "Últimas 4 semanas y proyección calculada en Predecir demanda"
+                  : sf
                   ? `Últimas 4 semanas y proyección a ${sf.horizon_days} días · ${MODEL_NAMES[sf.model_used] ?? sf.model_used}${sf.wape != null ? ` · ${sf.wape.toFixed(1)}% de error` : ""}`
                   : "Todos los productos de la ubicación activa"}
-                {storeForecast.isPlaceholderData && (
+                {!activeSku && storeForecast.isPlaceholderData && (
                   <span className="ml-1 text-orange-600">· calculando {horizon} días...</span>
                 )}
               </p>
             </div>
             <div className="flex items-center gap-3">
+              {chart && chart.forecast_skus.length > 0 && (
+                <select
+                  aria-label="Elegir qué predicción ver"
+                  value={activeSku ?? ""}
+                  onChange={(e) => setSelectedSku(e.target.value || null)}
+                  className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 bg-white max-w-[200px]"
+                >
+                  <option value="">Toda la tienda</option>
+                  {chart.forecast_skus.map((sku) => (
+                    <option key={sku} value={sku}>{sku}</option>
+                  ))}
+                </select>
+              )}
               <div className="flex items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
@@ -249,7 +289,7 @@ export default function Dashboard() {
                   Proyectado
                 </span>
               </div>
-              {sf && (
+              {sf && !activeSku && (
                 <div className="flex items-center gap-1">
                   {(["xlsx", "pdf"] as const).map(f => (
                     <button
@@ -265,7 +305,7 @@ export default function Dashboard() {
                   ))}
                 </div>
               )}
-              <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs" role="group" aria-label="Días a proyectar">
+              <div className={`flex rounded-lg border border-gray-200 overflow-hidden text-xs ${activeSku ? "hidden" : ""}`} role="group" aria-label="Días a proyectar">
                 {([14, 30] as const).map(h => (
                   <button
                     key={h}
@@ -280,19 +320,23 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {storeForecast.isLoading ? (
+          {(activeSku ? skuChart.isLoading : storeForecast.isLoading) ? (
             <BrandLoader
-              label="Proyectando la venta de tu tienda..."
-              hint="El sistema prueba varios modelos y elige el más preciso. La primera vez tarda unos segundos."
+              label={activeSku ? "Cargando la predicción..." : "Proyectando la venta de tu tienda..."}
+              hint={activeSku ? undefined : "El sistema prueba varios modelos y elige el más preciso. La primera vez tarda unos segundos."}
               className="h-60"
             />
-          ) : forecastError ? (
+          ) : skuUnavailable ? (
+            <div className="h-60 flex items-center justify-center text-center text-sm text-gray-400 px-6">
+              La predicción de este producto ya no está disponible. Vuelve a correrla en Predecir demanda.
+            </div>
+          ) : !activeSku && forecastError ? (
             <div className="h-60 flex items-center justify-center text-center text-sm text-gray-400 px-6">
               {forecastError.message ?? "No se pudo calcular la proyección de la tienda."}
             </div>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
-              <ComposedChart data={sf?.points ?? []} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={activeSku ? skuPoints : sf?.points ?? []} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gradReal" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#1565C0" stopOpacity={0.15} />
@@ -300,12 +344,12 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
-                <XAxis dataKey="date" tickFormatter={fmtShortDate} tick={{ fontSize: 11, fill: "#9CA3AF" }} tickLine={false} axisLine={false} minTickGap={24} />
-                <YAxis tickFormatter={fmtValue} tick={{ fontSize: 11, fill: "#9CA3AF" }} tickLine={false} axisLine={false} width={56} />
+                <XAxis dataKey="date" tickFormatter={activeSku ? esDate : fmtShortDate} tick={{ fontSize: 11, fill: "#9CA3AF" }} tickLine={false} axisLine={false} minTickGap={24} />
+                <YAxis tickFormatter={activeSku ? fmtPlain : fmtValue} tick={{ fontSize: 11, fill: "#9CA3AF" }} tickLine={false} axisLine={false} width={56} />
                 <Tooltip
                   contentStyle={{ border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 12 }}
-                  labelFormatter={(d) => fmtShortDate(String(d))}
-                  formatter={(v: number) => (isCLP ? `$${Math.round(v).toLocaleString("es-CL")}` : `${Math.round(v).toLocaleString("es-CL")} uds`)}
+                  labelFormatter={(d) => (activeSku ? esDate(String(d)) : fmtShortDate(String(d)))}
+                  formatter={(v: number) => (activeSku ? fmtPlain(v) : isCLP ? `$${Math.round(v).toLocaleString("es-CL")}` : `${Math.round(v).toLocaleString("es-CL")} uds`)}
                 />
                 <Area type="monotone" dataKey="real" stroke="#1565C0" strokeWidth={2} fill="url(#gradReal)" dot={false} name="Real" />
                 <Line type="monotone" dataKey="forecast" stroke="#E65100" strokeWidth={2} strokeDasharray="4 3" dot={false} name="Proyectado" />
