@@ -338,7 +338,7 @@ export default function Dashboard() {
             />
           ) : skuUnavailable ? (
             <div className="h-60 flex items-center justify-center text-center text-sm text-gray-400 px-6">
-              La predicción de este producto ya no está disponible. Vuelve a correrla en Predecir demanda.
+              No se pudo mostrar la proyección de este producto (puede haber expirado). Vuelve a correrla en Predecir demanda.
             </div>
           ) : !activeSku && forecastError ? (
             <div className="h-60 flex items-center justify-center text-center text-sm text-gray-400 px-6">
