@@ -266,19 +266,6 @@ export default function Dashboard() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              {chart && chart.forecast_skus.length > 0 && (
-                <select
-                  aria-label="Elegir qué predicción ver"
-                  value={activeSku ?? ""}
-                  onChange={(e) => setSelectedSku(e.target.value || null)}
-                  className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 bg-white max-w-[200px]"
-                >
-                  <option value="">Toda la tienda</option>
-                  {chart.forecast_skus.map((sku) => (
-                    <option key={sku} value={sku}>{sku}</option>
-                  ))}
-                </select>
-              )}
               <div className="flex items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
@@ -319,6 +306,29 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+
+          {chart && chart.forecast_skus.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Elegir qué predicción ver">
+              {[null, ...chart.forecast_skus].map((sku) => {
+                const active = (activeSku ?? null) === sku;
+                return (
+                  <button
+                    key={sku ?? "__store__"}
+                    onClick={() => setSelectedSku(sku)}
+                    aria-pressed={active}
+                    title={sku ?? "Toda la tienda"}
+                    className={`shrink-0 max-w-[200px] truncate px-3 py-1 text-xs rounded-full border transition-colors ${
+                      active
+                        ? "bg-orange-600 text-white border-orange-600"
+                        : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    {sku ?? "Toda la tienda"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {(activeSku ? skuChart.isLoading : storeForecast.isLoading) ? (
             <BrandLoader
