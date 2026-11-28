@@ -264,7 +264,6 @@ def store_sales_fingerprint(db: Session, business_id: int, store_nbr: int) -> st
         db.query(
             func.count(SalesHistory.id), func.sum(SalesHistory.sales),
             func.sum(func.coalesce(SalesHistory.revenue, 0)), func.max(SalesHistory.ingest_id),
-            func.sum(func.extract("epoch", SalesHistory.date)),  # cambia si se edita una fecha
         )
         .join(IngestLog, IngestLog.id == SalesHistory.ingest_id)
         .filter(SalesHistory.business_id == business_id, SalesHistory.store_nbr == store_nbr, IngestLog.status == "active")

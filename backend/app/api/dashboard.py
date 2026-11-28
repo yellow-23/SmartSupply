@@ -81,12 +81,18 @@ def get_chart_data(
     bid = resolve_business_id(db, current_user, business_id)
 
     # Solo ventas vigentes: sin cargas revertidas y, si dos cargas cubren el mismo dia, gana la mas reciente
-    eff = _effective_sales(db, bid)
-    max_date = db.query(func.max(eff.c.date)).scalar()
+    # La ultima fecha no depende de la deduplicacion (la fecha es parte de su clave): se consulta directo
+    max_date = (
+        db.query(func.max(SalesHistory.date))
+        .join(IngestLog, IngestLog.id == SalesHistory.ingest_id)
+        .filter(SalesHistory.business_id == bid, IngestLog.status == "active")
+        .scalar()
+    )
     if not max_date:
         return DashboardChartData(points=[], forecast_skus=[], total_skus=0)
 
     start_date = max_date - timedelta(days=27)
+    eff = _effective_sales(db, bid, start=start_date)  # deduplica solo la ventana de 4 semanas
     total_skus = (
         db.query(eff.c.family, eff.c.store_nbr)
         .filter(eff.c.date >= start_date)
