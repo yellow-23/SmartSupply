@@ -1,3 +1,4 @@
+import hmac
 import os
 from typing import Annotated
 
@@ -13,8 +14,9 @@ CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 
 def _verify_cron_secret(x_cron_secret: Annotated[str | None, Header()] = None) -> None:
-    if x_cron_secret != CRON_SECRET:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Secret de cron invalido")
+    # Falla cerrado: sin CRON_SECRET configurado nadie entra, y la comparacion es de tiempo constante
+    if not CRON_SECRET or not x_cron_secret or not hmac.compare_digest(x_cron_secret, CRON_SECRET):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Secret de cron inválido")
 
 
 @router.post("/low-stock")
