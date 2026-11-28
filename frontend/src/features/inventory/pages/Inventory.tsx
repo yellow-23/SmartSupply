@@ -224,12 +224,19 @@ export default function Inventory() {
                     <p className="text-gray-400" title="Cantidad a pedir × costo unitario">
                       {(() => {
                         const cost = unitCostByFamily.get(a.family);
-                        return cost != null && a.order_quantity != null ? `≈ ${fmtCLP(a.order_quantity * cost)}` : '—';
+                        return cost && a.order_quantity != null ? `≈ ${fmtCLP(a.order_quantity * cost)}` : '—';
                       })()}
                     </p>
                   </div>
                 </div>
               )}
+              {/* Costo unitario del catálogo (igual que "Mis productos": sin costo o 0 = "Sin costo") */}
+              <p className="border-t border-gray-100 pt-2 mt-3 text-xs text-gray-500">
+                Costo unit.:{' '}
+                {unitCostByFamily.get(a.family)
+                  ? <span className="font-medium text-gray-700">{fmtCLP(unitCostByFamily.get(a.family)!)}</span>
+                  : <span className="text-red-400">Sin costo</span>}
+              </p>
             </motion.button>
           ))}
         </div>
