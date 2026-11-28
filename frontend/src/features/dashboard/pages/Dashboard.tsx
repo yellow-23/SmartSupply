@@ -214,7 +214,7 @@ export default function Dashboard() {
           delay={0.06}
         />
         <KpiCard
-          label="Nivel de servicio"
+          label="Productos sin riesgo de quiebre"
           value={kpisLoading ? "…" : fmt(kpis?.nivel_servicio, "%")}
           icon={<Activity className="w-full h-full" />}
           delay={0.09}
