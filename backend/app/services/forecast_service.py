@@ -314,7 +314,7 @@ class ForecastService:
 
     def predict_store_total(self, db: Session, business_id: int, store_nbr: int, horizon_days: int) -> ForecastResponse:
         """AMS sobre la venta total de la ubicacion (proyeccion del Dashboard).
-        Orden: cache en memoria -> tabla store_forecasts (si es de hoy y las ventas no cambiaron) -> entrenar y guardar."""
+        Orden: cache en memoria -> tabla store_forecasts (si las ventas no cambiaron) -> entrenar y guardar."""
         cached = self.get_cached(business_id, STORE_TOTAL_SKU, store_nbr, horizon_days)
         if cached is not None:
             return cached
@@ -331,7 +331,7 @@ class ForecastService:
                     StoreForecastCache.store_nbr == store_nbr,
                     StoreForecastCache.horizon_days == horizon_days,
                 ).first()
-                if row and row.fingerprint == fingerprint and row.computed_on == date_type.today():
+                if row and row.fingerprint == fingerprint:  # valida mientras las ventas no cambien (sin vencer por fecha)
                     result = ForecastResponse.model_validate(row.payload)
                     with _cache_lock:
                         _cache[_cache_key(business_id, STORE_TOTAL_SKU, store_nbr, horizon_days, "auto")] = (result, time.monotonic())
