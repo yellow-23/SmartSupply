@@ -205,7 +205,7 @@ def update_record(
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(rec, field, value)
     db.commit()
-    invalidate_business_cache(rec.business_id, db)
+    invalidate_business_cache(rec.business_id)
     db.refresh(rec)
     return rec
 
@@ -224,4 +224,4 @@ def delete_record(
     business_id = rec.business_id
     db.delete(rec)
     db.commit()
-    invalidate_business_cache(business_id, db)
+    invalidate_business_cache(business_id)

@@ -118,7 +118,7 @@ def revert_ingest(
     db.flush()
     _cleanup_orphaned_families(db, log.business_id, log.store_nbr, log.families or [])
     db.commit()
-    invalidate_business_cache(log.business_id, db)
+    invalidate_business_cache(log.business_id)
     db.refresh(log)
     item = IngestLogResponse.model_validate(log)
     item.uploader_name = (db.query(User).filter(User.id == log.user_id).first() or User()).name
@@ -142,4 +142,4 @@ def delete_ingest(
     db.flush()
     _cleanup_orphaned_families(db, business_id, store_nbr, families)
     db.commit()
-    invalidate_business_cache(business_id, db)
+    invalidate_business_cache(business_id)
