@@ -11,7 +11,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.sales import _effective_sales
-from app.models.orm import Business, PurchaseOrder, Store, User
+from app.models.orm import Business, IngestLog, PurchaseOrder, SalesHistory, Store, User
 from app.services.forecast_service import get_business_wapes
 from app.services.inventory_service import InventoryService
 
@@ -235,12 +235,17 @@ def send_weekly_digest(db: Session, business_id: int | None = None) -> dict:
         # Ventana movil sobre la ultima fecha con datos del negocio (no sobre "hoy" real):
         # asi el resumen tiene sentido aunque la ultima carga sea de hace tiempo.
         # Solo ventas vigentes (sin cargas revertidas ni solapes)
-        eff = _effective_sales(db, business.id)
-        latest_date = db.query(func.max(eff.c.date)).scalar()
+        latest_date = (
+            db.query(func.max(SalesHistory.date))
+            .join(IngestLog, IngestLog.id == SalesHistory.ingest_id)
+            .filter(SalesHistory.business_id == business.id, IngestLog.status == "active")
+            .scalar()
+        )
         if latest_date is None:
             continue  # negocio sin ninguna venta cargada: no le mandamos un digest vacio
         today = latest_date
         week_ago = today - timedelta(days=6)
+        eff = _effective_sales(db, business.id, start=week_ago, end=today)  # deduplica solo la semana
 
         total_sales = (
             db.query(func.sum(eff.c.sales))
