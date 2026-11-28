@@ -107,6 +107,8 @@ export default function Inventory() {
   ).sort();
 
   const selectedProduct = familiesQuery.data?.items.find((p) => p.family === selectedFamily);
+  // Costo unitario por familia (de la misma lista de productos) para estimar el costo de cada orden sugerida
+  const unitCostByFamily = new Map((familiesQuery.data?.items ?? []).map((p) => [p.family, p.unit_cost] as const));
   const suggestedQty = statusQuery.data
     ? Math.max(Math.ceil(statusQuery.data.order_up_to_S - statusQuery.data.current_stock), Number(selectedProduct?.moq ?? 0), 1)
     : 1;
@@ -219,6 +221,12 @@ export default function Inventory() {
                   <div>
                     <p className="font-medium text-orange-600 text-base">{a.order_quantity}</p>
                     <p>A pedir</p>
+                    <p className="text-gray-400" title="Cantidad a pedir × costo unitario">
+                      {(() => {
+                        const cost = unitCostByFamily.get(a.family);
+                        return cost != null && a.order_quantity != null ? `≈ ${fmtCLP(a.order_quantity * cost)}` : '—';
+                      })()}
+                    </p>
                   </div>
                 </div>
               )}
