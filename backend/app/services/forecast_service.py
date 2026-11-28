@@ -159,8 +159,13 @@ def get_forecast_accuracy(db: Session, business_id: int, store_nbr: Optional[int
     return out
 
 
-def invalidate_business_cache(business_id: int) -> None:
-    """Descarta forecasts y WAPEs cacheados de un negocio. Llamar tras ingest/revert/delete/edit de sales_history."""
+def invalidate_business_cache(business_id: int, db: Optional[Session] = None) -> None:
+    """Descarta forecasts y WAPEs cacheados de un negocio. Llamar tras ingest/revert/delete/edit de sales_history.
+    Con `db`, tambien borra la proyeccion guardada en BD (store_forecasts): se usa en ediciones, reversiones y
+    borrados, donde la huella de ventas podria no detectar el cambio."""
+    if db is not None:
+        db.query(StoreForecastCache).filter(StoreForecastCache.business_id == business_id).delete()
+        db.commit()
     prefix = f"{business_id}|"
     with _cache_lock:
         for key in [k for k in _cache if k.startswith(prefix)]:
@@ -267,7 +272,8 @@ def store_sales_fingerprint(db: Session, business_id: int, store_nbr: int) -> st
             func.sum(func.extract("epoch", SalesHistory.date)),  # cambia si se edita una fecha
         )
         .join(IngestLog, IngestLog.id == SalesHistory.ingest_id)
-        .filter(SalesHistory.business_id == business_id, SalesHistory.store_nbr == store_nbr, IngestLog.status == "active")
+        .filter(SalesHistory.business_id == business_id, SalesHistory.store_nbr == store_nbr, IngestLog.status == "active",
+                SalesHistory.date <= date_type.today())  # igual que load_store_total_series: sin ventas futuras
         .one()
     )
     return "|".join(str(round(float(v), 2)) if v is not None else "0" for v in row)
