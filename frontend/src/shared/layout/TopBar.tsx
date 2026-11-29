@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { Building2, MapPin, Menu } from "lucide-react";
+import { Building2, MapPin, Menu, RefreshCw } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore, useActiveBusinessId, useActiveStoreNbr } from "../../features/auth/store/authStore";
 import { listBusinesses, listBusinessStores, storeLabel } from "../api/data";
 
@@ -31,6 +31,8 @@ export default function TopBar({ onMenuClick }: TopBarProps) {
   const activeStoreNbr = useActiveStoreNbr();
   const setActiveBusiness = useAuthStore((s) => s.setActiveBusiness);
   const setActiveStore = useAuthStore((s) => s.setActiveStore);
+  const queryClient = useQueryClient();
+  const isFetching = useIsFetching() > 0;
   const { data: businesses = [] } = useQuery({
     queryKey: ["businesses", user?.id],
     queryFn: listBusinesses,
@@ -74,6 +76,15 @@ export default function TopBar({ onMenuClick }: TopBarProps) {
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
+        <button
+          // cancelRefetch:false = no reinicia lo que ya se está cargando (p. ej. una proyección en cálculo)
+          onClick={() => queryClient.invalidateQueries(undefined, { cancelRefetch: false })}
+          title="Actualizar datos"
+          aria-label="Actualizar datos"
+          className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+        >
+          <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} />
+        </button>
         {businesses.length > 0 && (
           <div className="relative">
             <Building2 className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />

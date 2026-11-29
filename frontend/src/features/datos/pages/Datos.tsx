@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import BrandLoader from "../../../shared/ui/BrandLoader";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+
+// Revertir, eliminar o editar ventas cambia lo que muestran Inicio, Inventario, Órdenes y Pronóstico:
+// se marcan para refrescar (las pantallas abiertas se actualizan al tiro; las demás, al visitarlas)
+function refreshDerivedData(qc: QueryClient) {
+  for (const key of ["dashboard", "orders", "forecast"]) qc.invalidateQueries({ queryKey: [key] });
+  qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("inventory") });
+}
 import {
   Database, ChevronDown, ChevronRight, RotateCcw, Trash2, Loader2, Sparkles,
   Layers, CheckCircle2, FileSpreadsheet, Plus,
@@ -73,12 +80,12 @@ export default function Datos() {
 
   const revertMut = useMutation({
     mutationFn: (id: number) => revertIngest(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ingests"] }); qc.invalidateQueries({ queryKey: ["sales"] }); setConfirm(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ingests"] }); qc.invalidateQueries({ queryKey: ["sales"] }); refreshDerivedData(qc); setConfirm(null); },
   });
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => deleteIngest(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ingests"] }); qc.invalidateQueries({ queryKey: ["sales"] }); setConfirm(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ingests"] }); qc.invalidateQueries({ queryKey: ["sales"] }); refreshDerivedData(qc); setConfirm(null); },
   });
 
   const loads = ingests.data ?? [];
@@ -299,6 +306,7 @@ function RowGroup({ log, open, canManage, onToggle, onRevert, onDelete }: {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ingest-records", log.id] });
       qc.invalidateQueries({ queryKey: ["sales"] });
+      refreshDerivedData(qc);
     },
   });
   const delRecMut = useMutation({
@@ -307,6 +315,7 @@ function RowGroup({ log, open, canManage, onToggle, onRevert, onDelete }: {
       qc.invalidateQueries({ queryKey: ["ingest-records", log.id] });
       qc.invalidateQueries({ queryKey: ["ingests"] });
       qc.invalidateQueries({ queryKey: ["sales"] });
+      refreshDerivedData(qc);
       setRecordToDelete(null);
     },
   });
