@@ -34,6 +34,7 @@ def test_chat_ingesta_incluye_hoy_y_nueva_regla_confirmar():
     assert "AUTO-CONFIRMAR" not in s
     # "no hay más" solo aparece como ejemplo de lo que NO es confirmación
     assert "NO es confirmación" in s
+    assert "si la respuesta incluye la orden explícita" in s
     disparador = s.split("CONFIRMAR: usa la etiqueta")[1]
     assert disparador.index("no hay más") > disparador.index("SOLO si el usuario responde con una orden explícita")
     assert disparador.index("no hay más") < disparador.index("NO es confirmación")
@@ -41,5 +42,6 @@ def test_chat_ingesta_incluye_hoy_y_nueva_regla_confirmar():
 
 def test_stocky_verifica_nombre_exacto_y_no_crea_productos():
     assert "usa list_products para confirmar el nombre exacto" in _SYSTEM
+    assert "list_stock_levels" in _SYSTEM.split("nombre exacto")[1].split("\n")[0]
     assert "NO crees productos nuevos" in _SYSTEM
     assert "valor anterior y valor nuevo" in _SYSTEM
