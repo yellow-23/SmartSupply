@@ -46,3 +46,10 @@ def test_stocky_verifica_nombre_exacto_y_no_crea_productos():
     assert "list_stock_levels" in _SYSTEM.split("nombre exacto")[1].split("\n")[0]
     assert "NO crees productos nuevos" in _SYSTEM
     assert "valor anterior y valor nuevo" in _SYSTEM
+
+
+def test_chat_ingesta_permite_corregir_el_año_con_etiqueta():
+    s = _chat_system_prompt()
+    assert "CORREGIR AÑO" in s
+    assert "[AÑO:2026]" in s
+    assert "Solo puedes cambiar el año" in s

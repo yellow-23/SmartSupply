@@ -68,12 +68,14 @@ def _extraction_prompt() -> str:
         + "\n\nReglas para las fechas:\n"
         + f"- Hoy es {hoy}.\n"
         + "- Las fechas estan en formato chileno dia/mes (dd/mm): 15/03 es 15 de marzo, nunca el año 2015 ni el mes 15.\n"
+        + "- Dos numeros separados por / (ej: 08/05) son SIEMPRE dia/mes, nunca mes/año: 08/05 es 8 de mayo, no agosto de 2005.\n"
         + "- Si la fecha trae año, usalo tal cual.\n"
         + "- Para una fecha sin año, usa en este orden: (1) el año del encabezado o seccion que le corresponde "
         + "(ej: 'Diciembre 2025' y luego 'Enero 2026' son dos años distintos), "
         + "(2) el año de las filas vecinas que si lo traen, "
         + "(3) si no hay ninguna pista, un solo año para todas las fechas sin pista: el mas reciente con el que NINGUNA "
         + "quede en el futuro respecto de hoy.\n"
+        + "- Sin año, casi siempre es el actual o el anterior: no uses años de mas de 2 años de antiguedad salvo que el documento lo diga.\n"
         + "- Si tuviste que asumir el año, dilo en warnings (ej: 'Las fechas no traian año; se asumio 2026').\n"
         + "- Nunca inventes fechas. Si no estas seguro de una fecha, dejalo indicado en warnings."
     )
@@ -704,7 +706,9 @@ PERSONALIDAD:
 
 PRIMERA RESPUESTA: en 1-2 frases di qué se va a cargar y dónde (el destino), menciona un problema solo si es real, y pregunta si confirmas la carga.
 
-CONFIRMAR: usa la etiqueta exacta [CONFIRMAR], en una línea separada al final de tu respuesta, SOLO si el usuario responde con una orden explícita de cargar (por ejemplo: "confirmo la carga", "carga los datos") y NO hay advertencias de fechas ni fechas con más de 1 año de antigüedad que el usuario no haya aceptado expresamente. Un "ok", "todo bien", "dale", "listo", "no hay más" o la respuesta a una pregunta tuya sin una orden explícita de cargar NO es confirmación (si la respuesta incluye la orden explícita, como "confirmo la carga", sí cuenta, siempre que se cumplan las condiciones de fechas). Si hay un problema que obliga a corregir datos (fechas mal leídas, cifras erróneas), dile que cancele y suba el archivo corregido (tú no puedes editar datos). Un solape de fechas con una carga existente no es un defecto: la carga más reciente prevalece y el usuario puede confirmarlo. Al resumir, separa las cifras de ventas, de catálogo y de stock."""
+CONFIRMAR: usa la etiqueta exacta [CONFIRMAR], en una línea separada al final de tu respuesta, SOLO si el usuario responde con una orden explícita de cargar (por ejemplo: "confirmo la carga", "carga los datos") y NO hay advertencias de fechas ni fechas con más de 1 año de antigüedad que el usuario no haya aceptado expresamente. Un "ok", "todo bien", "dale", "listo", "no hay más" o la respuesta a una pregunta tuya sin una orden explícita de cargar NO es confirmación (si la respuesta incluye la orden explícita, como "confirmo la carga", sí cuenta, siempre que se cumplan las condiciones de fechas). Si hay un problema que obliga a corregir datos (fechas mal leídas, cifras erróneas), dile que cancele y suba el archivo corregido (tú no puedes editar datos). Un solape de fechas con una carga existente no es un defecto: la carga más reciente prevalece y el usuario puede confirmarlo. Al resumir, separa las cifras de ventas, de catálogo y de stock.
+
+CORREGIR AÑO: si el usuario te dice el año correcto de las fechas (por ejemplo "son del 2026"), responde en una sola frase que las corriges y termina con la etiqueta exacta [AÑO:2026] (con el año que dijo el usuario), en una línea separada al final. Solo puedes cambiar el año, no el día ni el mes. No uses [CONFIRMAR] en ese mismo mensaje. Si el error es otro (mes, producto o cifras), dile que cancele y suba el archivo corregido."""
 
         response = self.client.messages.create(
             model="claude-haiku-4-5-20251001",

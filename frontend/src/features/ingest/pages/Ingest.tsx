@@ -8,6 +8,7 @@ import { Blobatar } from "@blobatar/react";
 import "blobatar/motion.css";
 import { useAuthStore, useActiveBusinessId, useActiveStoreNbr } from "../../auth/store/authStore";
 import { useIngestStore } from "../store/ingestStore";
+import { applyYear } from "../lib/applyYear";
 import { previewIngest, confirmIngest, chatIngest, IngestPreview, ChatMessage, ChatResponse } from "../api/ingest";
 import {
   listBusinesses, listBusinessStores, createBusiness, createBusinessStore, storeLabel,
@@ -95,11 +96,33 @@ export default function Ingest() {
   });
 
   const chatMut = useMutation({
-    mutationFn: ({ messages, summary }: { messages: ChatMessage[]; summary: string }) =>
+    // source = la vista previa con la que se hizo la pregunta: si el usuario canceló o cambió de archivo, se descarta la respuesta
+    mutationFn: ({ messages, summary }: { messages: ChatMessage[]; summary: string; source: IngestPreview | null }) =>
       chatIngest(messages, summary, destBusinessId, destStoreNbr),
-    onSuccess: (res: ChatResponse, { messages }) => {
-      setChatMessages([...messages, { role: "assistant", content: res.reply }]);
-      if (res.trigger_confirm && preview) {
+    onSuccess: (res: ChatResponse, { messages, source }) => {
+      if (useIngestStore.getState().preview !== source) return;
+      // Stocky pone [AÑO:2026] cuando el usuario le dice el año correcto de las fechas: se corrige la vista previa
+      // Solo vale si es la última línea de la respuesta Y el último mensaje del usuario menciona ese mismo año
+      // (nunca en la primera respuesta automática): así el modelo no puede reescribir fechas por su cuenta
+      const tagMatch = /(?:^|\n)\s*\[AÑO:(\d{4})\]\s*$/.exec(res.reply);
+      const lastUser = messages[messages.length - 1];
+      const userAskedYear =
+        !!tagMatch && messages.length > 1 && lastUser?.role === "user" && new RegExp(`\\b${tagMatch[1]}\\b`).test(lastUser.content);
+      const yearTag = userAskedYear ? tagMatch : null;
+      let reply = res.reply.replace(/\[AÑO:\d{4}\]/g, "").trim();
+      if (yearTag && preview && confirmMut.isPending) {
+        reply += "\n\nNo cambié las fechas porque la carga ya se estaba confirmando.";
+      } else if (yearTag && preview) {
+        const result = applyYear(preview, Number(yearTag[1]));
+        if (result.ok) {
+          setPreview(result.preview);
+          reply += `\n\nListo: fechas actualizadas al año ${yearTag[1]} (de ${result.rangeStart} a ${result.rangeEnd}).`;
+        } else {
+          reply += `\n\n${result.error}`;
+        }
+      }
+      setChatMessages([...messages, { role: "assistant", content: reply }]);
+      if (res.trigger_confirm && preview && !yearTag) {
         confirmMut.mutate();
       }
     },
@@ -124,7 +147,7 @@ export default function Ingest() {
       };
       const msgs = [firstMsg];
       setChatMessages(msgs);
-      chatMut.mutate({ messages: msgs, summary });
+      chatMut.mutate({ messages: msgs, summary, source: preview });
     }
   }, [step, preview]);
 
@@ -162,7 +185,7 @@ export default function Ingest() {
     const updated = [...chatMessages, userMsg];
     setChatMessages(updated);
     setChatInput("");
-    chatMut.mutate({ messages: updated, summary: buildPreviewSummary(preview) });
+    chatMut.mutate({ messages: updated, summary: buildPreviewSummary(preview), source: preview });
   }
 
   const confirmMut = useMutation({
@@ -355,6 +378,7 @@ export default function Ingest() {
                 onClick={() => confirmMut.mutate()}
                 disabled={
                   confirmMut.isPending ||
+                  chatMut.isPending || // una corrección de año de Stocky todavía podría llegar
                   preview.records_found === 0 ||
                   preview.quality_issues.some(q => q.severity === "error") ||
                   (preview.records.length > 0 && salesUnit === null) ||
