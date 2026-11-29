@@ -686,6 +686,7 @@ CARGAS PREVIAS DE ESTE NEGOCIO:
 {existing_loads}
 Si las fechas solapan con una carga existente en la misma ubicación, avisa que la carga más reciente prevalecerá sobre los días en común.""" if existing_loads else ""
         system = f"""Eres Stocky, asistente de ingesta de SmartSupply — plataforma de forecasting e inventario para distribuidoras chilenas.
+Hoy es {date.today().isoformat()}.
 {negocio}{destino}
 
 DATOS EXTRAÍDOS DEL ARCHIVO (ya los tienes, no los pidas):
@@ -703,7 +704,7 @@ PERSONALIDAD:
 
 PRIMERA RESPUESTA: en 1-2 frases di qué se va a cargar y dónde (el destino), menciona un problema solo si es real, y pregunta si confirmas la carga.
 
-AUTO-CONFIRMAR: Cuando el usuario indique que quiere proceder (ejemplos: "carga nomas", "confirma", "dale", "listo", "sí carga", "cárgalo", "no hay más", "todo bien"), termina tu respuesta con la etiqueta exacta [CONFIRMAR] en una línea separada al final. No la uses si el usuario solo está respondiendo preguntas o dando contexto."""
+CONFIRMAR: usa la etiqueta exacta [CONFIRMAR], en una línea separada al final de tu respuesta, SOLO si el usuario responde con una orden explícita de cargar (por ejemplo: "confirmo la carga", "carga los datos") y NO hay advertencias de fechas ni fechas con más de 1 año de antigüedad que el usuario no haya aceptado expresamente. Un "ok", "todo bien", "dale", "listo", "no hay más" o la respuesta a una pregunta tuya NO es confirmación. Si hay un problema que cambia el resultado, dile que cancele y suba el archivo corregido (tú no puedes editar datos). Al resumir, separa las cifras de ventas, de catálogo y de stock."""
 
         response = self.client.messages.create(
             model="claude-haiku-4-5-20251001",
