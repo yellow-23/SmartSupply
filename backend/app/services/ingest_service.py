@@ -59,6 +59,26 @@ Responde UNICAMENTE con un JSON valido con esta estructura exacta:
 Si no puedes extraer ningun registro valido, devuelve records como lista vacia y explica en warnings.
 No incluyas texto fuera del JSON."""
 
+def _extraction_prompt() -> str:
+    """EXTRACTION_PROMPT + reglas de fecha con el dia de hoy. Se arma por concatenacion (no .format):
+    el JSON de ejemplo del prompt lleva llaves."""
+    hoy = date.today().isoformat()
+    return (
+        EXTRACTION_PROMPT
+        + "\n\nReglas para las fechas:\n"
+        + f"- Hoy es {hoy}.\n"
+        + "- Las fechas estan en formato chileno dia/mes (dd/mm): 15/03 es 15 de marzo, nunca el año 2015 ni el mes 15.\n"
+        + "- Si la fecha trae año, usalo tal cual.\n"
+        + "- Para una fecha sin año, usa en este orden: (1) el año del encabezado o seccion que le corresponde "
+        + "(ej: 'Diciembre 2025' y luego 'Enero 2026' son dos años distintos), "
+        + "(2) el año de las filas vecinas que si lo traen, "
+        + "(3) si no hay ninguna pista, un solo año para todas las fechas sin pista: el mas reciente con el que NINGUNA "
+        + "quede en el futuro respecto de hoy.\n"
+        + "- Si tuviste que asumir el año, dilo en warnings (ej: 'Las fechas no traian año; se asumio 2026').\n"
+        + "- Nunca inventes fechas. Si no estas seguro de una fecha, dejalo indicado en warnings."
+    )
+
+
 COLUMN_MAPPING_PROMPT = """Eres un experto en análisis de archivos de ventas para distribuidoras.
 
 Se te entrega una muestra de un archivo tabular (Excel o CSV) leída SIN encabezado forzado — las primeras filas pueden ser títulos, metadatos, filas en blanco o sub-encabezados antes de los datos reales.
@@ -120,7 +140,7 @@ class IngestService:
                                 "data": image_b64,
                             },
                         },
-                        {"type": "text", "text": EXTRACTION_PROMPT},
+                        {"type": "text", "text": _extraction_prompt()},
                     ],
                 }
             ],
@@ -568,7 +588,7 @@ class IngestService:
                                 "data": pdf_b64,
                             },
                         },
-                        {"type": "text", "text": EXTRACTION_PROMPT},
+                        {"type": "text", "text": _extraction_prompt()},
                     ],
                 }
             ],
