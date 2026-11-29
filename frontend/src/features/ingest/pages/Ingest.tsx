@@ -8,6 +8,7 @@ import { Blobatar } from "@blobatar/react";
 import "blobatar/motion.css";
 import { useAuthStore, useActiveBusinessId, useActiveStoreNbr } from "../../auth/store/authStore";
 import { useIngestStore } from "../store/ingestStore";
+import { applyYear } from "../lib/applyYear";
 import { previewIngest, confirmIngest, chatIngest, IngestPreview, ChatMessage, ChatResponse } from "../api/ingest";
 import {
   listBusinesses, listBusinessStores, createBusiness, createBusinessStore, storeLabel,
@@ -98,8 +99,20 @@ export default function Ingest() {
     mutationFn: ({ messages, summary }: { messages: ChatMessage[]; summary: string }) =>
       chatIngest(messages, summary, destBusinessId, destStoreNbr),
     onSuccess: (res: ChatResponse, { messages }) => {
-      setChatMessages([...messages, { role: "assistant", content: res.reply }]);
-      if (res.trigger_confirm && preview) {
+      // Stocky pone [AÑO:2026] cuando el usuario le dice el año correcto de las fechas: se corrige la vista previa
+      const yearTag = /\[AÑO:(\d{4})\]/.exec(res.reply);
+      let reply = res.reply.replace(/\[AÑO:\d{4}\]/g, "").trim();
+      if (yearTag && preview) {
+        const result = applyYear(preview, Number(yearTag[1]));
+        if (result.ok) {
+          setPreview(result.preview);
+          reply += `\n\nListo: fechas actualizadas al año ${yearTag[1]} (de ${result.rangeStart} a ${result.rangeEnd}).`;
+        } else {
+          reply += `\n\n${result.error}`;
+        }
+      }
+      setChatMessages([...messages, { role: "assistant", content: reply }]);
+      if (res.trigger_confirm && preview && !yearTag) {
         confirmMut.mutate();
       }
     },
