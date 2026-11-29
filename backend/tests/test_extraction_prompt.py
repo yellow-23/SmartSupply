@@ -8,6 +8,7 @@ def test_prompt_incluye_hoy_y_regla_dia_mes():
     assert date.today().isoformat() in p
     assert "dd/mm" in p
     assert "NINGUNA fecha quede en el futuro" in p
+    assert "encabezado o seccion" in p
     assert "un solo año" in p
 
 
