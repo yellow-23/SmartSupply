@@ -69,8 +69,10 @@ def _extraction_prompt() -> str:
         + f"- Hoy es {hoy}.\n"
         + "- Las fechas estan en formato chileno dia/mes (dd/mm): 15/03 es 15 de marzo, nunca el año 2015 ni el mes 15.\n"
         + "- Si la fecha trae año, usalo tal cual.\n"
-        + "- Si no trae año, asume el año mas reciente posible que NO sea futuro respecto de hoy; "
-        + "si el documento muestra un mes o un año en un encabezado, usa ese.\n"
+        + "- Todas las fechas sin año de un mismo documento son del mismo periodo: usa un solo año para todas. "
+        + "Toma el año de las filas que si lo traen o de un encabezado (mes o año); "
+        + "si no hay ninguna pista, elige el año mas reciente con el que NINGUNA fecha quede en el futuro respecto de hoy.\n"
+        + "- Si tuviste que asumir el año, dilo en warnings (ej: 'Las fechas no traian año; se asumio 2026').\n"
         + "- Nunca inventes fechas. Si no estas seguro de una fecha, dejalo indicado en warnings."
     )
 
