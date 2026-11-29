@@ -96,9 +96,11 @@ export default function Ingest() {
   });
 
   const chatMut = useMutation({
-    mutationFn: ({ messages, summary }: { messages: ChatMessage[]; summary: string }) =>
+    // source = la vista previa con la que se hizo la pregunta: si el usuario canceló o cambió de archivo, se descarta la respuesta
+    mutationFn: ({ messages, summary }: { messages: ChatMessage[]; summary: string; source: IngestPreview | null }) =>
       chatIngest(messages, summary, destBusinessId, destStoreNbr),
-    onSuccess: (res: ChatResponse, { messages }) => {
+    onSuccess: (res: ChatResponse, { messages, source }) => {
+      if (useIngestStore.getState().preview !== source) return;
       // Stocky pone [AÑO:2026] cuando el usuario le dice el año correcto de las fechas: se corrige la vista previa
       const yearTag = /\[AÑO:(\d{4})\]/.exec(res.reply);
       let reply = res.reply.replace(/\[AÑO:\d{4}\]/g, "").trim();
@@ -139,7 +141,7 @@ export default function Ingest() {
       };
       const msgs = [firstMsg];
       setChatMessages(msgs);
-      chatMut.mutate({ messages: msgs, summary });
+      chatMut.mutate({ messages: msgs, summary, source: preview });
     }
   }, [step, preview]);
 
@@ -177,7 +179,7 @@ export default function Ingest() {
     const updated = [...chatMessages, userMsg];
     setChatMessages(updated);
     setChatInput("");
-    chatMut.mutate({ messages: updated, summary: buildPreviewSummary(preview) });
+    chatMut.mutate({ messages: updated, summary: buildPreviewSummary(preview), source: preview });
   }
 
   const confirmMut = useMutation({

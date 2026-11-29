@@ -4,6 +4,8 @@ export type ApplyYearResult =
   | { ok: true; preview: IngestPreview; rangeStart: string; rangeEnd: string }
   | { ok: false; error: string };
 
+// Avisos de la IA sobre el año que asumió (no otros avisos que mencionen la palabra "año")
+const YEAR_ASSUMPTION = /asum\w*.*\baño\b|\baño\b.*asum\w*|no tra[ií]an?\s+año|sin\s+año/i;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -52,7 +54,7 @@ export function applyYear(preview: IngestPreview, year: number, today: Date = ne
       date_range_end: rangeEnd,
       // Lo que dependía del año anterior ya no aplica: fechas futuras y avisos de la IA sobre el año asumido
       quality_issues: preview.quality_issues.filter((q) => q.code !== "FUTURE_DATES"),
-      warnings: preview.warnings.filter((w) => !/\baño\b/i.test(w)),
+      warnings: preview.warnings.filter((w) => !YEAR_ASSUMPTION.test(w)),
     },
   };
 }
