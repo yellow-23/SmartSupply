@@ -49,7 +49,7 @@ const STATUS_FILTER_OPTIONS: { value: string; label: string }[] = [
 const fmtCLP = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+  s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
 export default function Orders() {
   const businessId = useActiveBusinessId();
