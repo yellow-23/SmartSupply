@@ -77,11 +77,11 @@ export default function TopBar({ onMenuClick }: TopBarProps) {
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <button
-          onClick={() => queryClient.invalidateQueries()}
-          disabled={isFetching}
+          // cancelRefetch:false = no reinicia lo que ya se está cargando (p. ej. una proyección en cálculo)
+          onClick={() => queryClient.invalidateQueries(undefined, { cancelRefetch: false })}
           title="Actualizar datos"
           aria-label="Actualizar datos"
-          className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors disabled:cursor-wait"
+          className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
         >
           <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} />
         </button>
