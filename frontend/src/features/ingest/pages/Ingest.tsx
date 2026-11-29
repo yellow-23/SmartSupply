@@ -102,7 +102,13 @@ export default function Ingest() {
     onSuccess: (res: ChatResponse, { messages, source }) => {
       if (useIngestStore.getState().preview !== source) return;
       // Stocky pone [AÑO:2026] cuando el usuario le dice el año correcto de las fechas: se corrige la vista previa
-      const yearTag = /\[AÑO:(\d{4})\]/.exec(res.reply);
+      // Solo vale si es la última línea de la respuesta Y el último mensaje del usuario menciona ese mismo año
+      // (nunca en la primera respuesta automática): así el modelo no puede reescribir fechas por su cuenta
+      const tagMatch = /(?:^|\n)\s*\[AÑO:(\d{4})\]\s*$/.exec(res.reply);
+      const lastUser = messages[messages.length - 1];
+      const userAskedYear =
+        !!tagMatch && messages.length > 1 && lastUser?.role === "user" && new RegExp(`\\b${tagMatch[1]}\\b`).test(lastUser.content);
+      const yearTag = userAskedYear ? tagMatch : null;
       let reply = res.reply.replace(/\[AÑO:\d{4}\]/g, "").trim();
       if (yearTag && preview && confirmMut.isPending) {
         reply += "\n\nNo cambié las fechas porque la carga ya se estaba confirmando.";
