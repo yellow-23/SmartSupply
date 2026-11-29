@@ -35,6 +35,7 @@ def test_chat_ingesta_incluye_hoy_y_nueva_regla_confirmar():
     # "no hay más" solo aparece como ejemplo de lo que NO es confirmación
     assert "NO es confirmación" in s
     assert "si la respuesta incluye la orden explícita" in s
+    assert "Un solape de fechas" in s
     disparador = s.split("CONFIRMAR: usa la etiqueta")[1]
     assert disparador.index("no hay más") > disparador.index("SOLO si el usuario responde con una orden explícita")
     assert disparador.index("no hay más") < disparador.index("NO es confirmación")
