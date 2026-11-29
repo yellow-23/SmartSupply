@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from typing import Iterable
 
 from app.models.schemas import IngestRecord, QualityIssue
@@ -25,6 +25,7 @@ MONTHLY_GAP_DAYS = 25      # gap mediano >=25 dias → datos mensuales
 WEEKLY_GAP_DAYS = 5        # gap mediano entre 5 y 25 → semanales
 MIXED_GAP_RATIO = 10       # max_gap / min_gap > 10 → granularidad inconsistente
 SCALE_SHIFT_RATIO = 5.0    # cambio de escala >5x entre mitades → posible mezcla unidades
+OLD_DATES_DAYS = 730  # fechas mas recientes con mas de 2 años de antiguedad = revisar el año
 CURRENCY_MEDIAN_THRESHOLD = 10_000  # mediana diaria > 10k uds = casi seguro son pesos CLP
 CURRENCY_FAMILY_RATIO = 0.5         # >=50% de familias afectadas → warning global
 MIN_RECORDS_FOR_GRANULARITY = 3
@@ -63,6 +64,18 @@ def validate_ingest_records(records: Iterable[IngestRecord]) -> list[QualityIssu
     past = [r for r in records if r.date <= today]
     if not past:
         return issues
+
+    # ── 1b. Fechas muy antiguas (el año probablemente se leyó mal) ───────────────
+    latest_past = max(r.date for r in past)
+    if latest_past < today - timedelta(days=OLD_DATES_DAYS):
+        issues.append(QualityIssue(
+            severity="warning",
+            code="OLD_DATES",
+            message=(
+                f"Las fechas más recientes son de hace más de 2 años (hasta {latest_past.isoformat()}). "
+                f"Revisa que el año sea el correcto antes de confirmar."
+            ),
+        ))
 
     by_family: dict[str, list[IngestRecord]] = defaultdict(list)
     for r in past:

@@ -98,3 +98,16 @@ def test_filter_loadable_records_drops_future_and_zero_sales():
     loadable = filter_loadable_records(records)
     assert len(loadable) == 2
     assert all(r.date <= TODAY and r.sales > 0 for r in loadable)
+
+
+def test_old_dates_flagged_when_latest_is_over_two_years_old():
+    records = [rec(800), rec(801), rec(802)]
+    issues = validate_ingest_records(records)
+    old = [i for i in issues if i.code == "OLD_DATES"]
+    assert len(old) == 1 and old[0].severity == "warning"  # avisa, no bloquea
+
+
+def test_old_dates_not_flagged_for_recent_or_mixed_ranges():
+    assert not [i for i in validate_ingest_records([rec(1), rec(2), rec(3)]) if i.code == "OLD_DATES"]
+    # historial largo que llega hasta hace poco: no es sospechoso
+    assert not [i for i in validate_ingest_records([rec(900), rec(5), rec(6)]) if i.code == "OLD_DATES"]

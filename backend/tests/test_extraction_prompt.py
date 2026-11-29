@@ -16,3 +16,9 @@ def test_prompt_conserva_el_prompt_base_y_el_json_de_ejemplo():
     p = _extraction_prompt()
     assert p.startswith(EXTRACTION_PROMPT)
     assert '"records": [' in p and '"date": "YYYY-MM-DD"' in p
+
+
+def test_prompt_dice_que_xx_xx_es_dia_mes_y_limita_la_antiguedad():
+    p = _extraction_prompt()
+    assert "SIEMPRE dia/mes, nunca mes/año" in p
+    assert "de mas de 2 años de antiguedad" in p

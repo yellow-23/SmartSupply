@@ -53,7 +53,7 @@ export function applyYear(preview: IngestPreview, year: number, today: Date = ne
       date_range_start: rangeStart,
       date_range_end: rangeEnd,
       // Lo que dependía del año anterior ya no aplica: fechas futuras y avisos de la IA sobre el año asumido
-      quality_issues: preview.quality_issues.filter((q) => q.code !== "FUTURE_DATES"),
+      quality_issues: preview.quality_issues.filter((q) => q.code !== "FUTURE_DATES" && q.code !== "OLD_DATES"),
       warnings: preview.warnings.filter((w) => !YEAR_ASSUMPTION.test(w)),
     },
   };
