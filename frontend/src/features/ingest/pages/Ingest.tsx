@@ -102,7 +102,9 @@ export default function Ingest() {
       // Stocky pone [AÑO:2026] cuando el usuario le dice el año correcto de las fechas: se corrige la vista previa
       const yearTag = /\[AÑO:(\d{4})\]/.exec(res.reply);
       let reply = res.reply.replace(/\[AÑO:\d{4}\]/g, "").trim();
-      if (yearTag && preview) {
+      if (yearTag && preview && confirmMut.isPending) {
+        reply += "\n\nNo cambié las fechas porque la carga ya se estaba confirmando.";
+      } else if (yearTag && preview) {
         const result = applyYear(preview, Number(yearTag[1]));
         if (result.ok) {
           setPreview(result.preview);
@@ -368,6 +370,7 @@ export default function Ingest() {
                 onClick={() => confirmMut.mutate()}
                 disabled={
                   confirmMut.isPending ||
+                  chatMut.isPending || // una corrección de año de Stocky todavía podría llegar
                   preview.records_found === 0 ||
                   preview.quality_issues.some(q => q.severity === "error") ||
                   (preview.records.length > 0 && salesUnit === null) ||

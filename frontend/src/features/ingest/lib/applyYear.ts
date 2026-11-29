@@ -33,6 +33,11 @@ export function applyYear(preview: IngestPreview, year: number, today: Date = ne
     }
     records.push({ ...r, date });
   }
+  // Si dos fechas distintas del archivo (p. ej. 05/01/2025 y 05/01/2026) quedaran iguales, la carga las sumaría
+  const unique = (keys: string[]) => new Set(keys).size;
+  if (unique(records.map((r) => `${r.date}|${r.family}`)) < unique(preview.records.map((r) => `${r.date}|${r.family}`))) {
+    return { ok: false, error: "No cambié las fechas: el archivo tiene fechas de años distintos y quedarían repetidas con ese año." };
+  }
   const dates = records.map((r) => r.date).sort();
   const rangeStart = dates[0];
   const rangeEnd = dates[dates.length - 1];
@@ -40,6 +45,14 @@ export function applyYear(preview: IngestPreview, year: number, today: Date = ne
     ok: true,
     rangeStart,
     rangeEnd,
-    preview: { ...preview, records, date_range_start: rangeStart, date_range_end: rangeEnd },
+    preview: {
+      ...preview,
+      records,
+      date_range_start: rangeStart,
+      date_range_end: rangeEnd,
+      // Lo que dependía del año anterior ya no aplica: fechas futuras y avisos de la IA sobre el año asumido
+      quality_issues: preview.quality_issues.filter((q) => q.code !== "FUTURE_DATES"),
+      warnings: preview.warnings.filter((w) => !/\baño\b/i.test(w)),
+    },
   };
 }
